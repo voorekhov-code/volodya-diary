@@ -1,0 +1,11 @@
+{
+  "title": "VOLODYA DIARY",
+  "description": "This is my web diary",
+  "robots": {
+    "index": false
+  },
+  "accessibility": {
+    "addBypassLinks": false,
+    "ignoreReducedMotion": false
+  }
+}
