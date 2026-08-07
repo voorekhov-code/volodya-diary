@@ -1054,17 +1054,20 @@ body {
   }
 
   .attachments-list {
-    flex-direction: column;
+    flex-direction: row;
+    flex-wrap: nowrap;
     gap: 10px;
+    overflow-x: auto;
   }
 
   .attachment-card {
     padding: 8px;
+    flex-shrink: 0;
   }
 
   .attachment-card-view-image,
   .attachment-card-view-audio {
-    height: auto;
+    height: 78px;
   }
 
   .attachment-image-button {
@@ -1072,12 +1075,12 @@ body {
   }
 
   .attachment-image {
-    width: 128px;
-    height: 128px;
+    width: 56px;
+    height: 56px;
   }
 
   .attachment-audio {
-    width: 100%;
+    width: min(100%, 420px);
   }
 
   .compose-fields-row,
