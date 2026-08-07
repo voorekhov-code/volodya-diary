@@ -1,5 +1,16 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
+import { useEffect, useRef, useState, type ChangeEvent, type KeyboardEvent } from 'react'
 import { supabase } from './lib/supabase'
+
+interface Attachment {
+  name: string
+  url: string
+  type: 'image' | 'audio'
+  path?: string
+}
+
+interface PendingAttachment extends Attachment {
+  file: File
+}
 
 interface DiaryEntry {
   id: number
@@ -8,6 +19,7 @@ interface DiaryEntry {
   title: string
   body: string
   tags: string[]
+  attachments: Attachment[]
 }
 
 interface DiaryEntryRow {
@@ -17,6 +29,7 @@ interface DiaryEntryRow {
   title: string
   body: string
   tags: string[] | null
+  attachments: Attachment[] | null
 }
 
 const ADMIN_LOGIN_HASH = 'd82494f05d6917ba02f7aaa29689ccb444bb73f20380876cb05d1f37537b7892'
@@ -25,6 +38,21 @@ const GUEST_LOGIN_HASH = 'f054cfcb3f1cdb5c350cbf50f13d4f54e5045d09e1026dd619b08f
 const GUEST_PASS_HASH = 'ae5646cd90e347a3e4140a6ac9c020ec1fa6064751bced108871e80fc3f737f1'
 const STORAGE_GUEST_AUTH = 'interactive-diary:guest-auth'
 const STORAGE_ADMIN_AUTH = 'interactive-diary:admin-auth'
+const MEDIA_BUCKET = 'diary-media'
+const MAX_ATTACHMENTS = 3
+const DEV_ENTRY_ID_WITH_MEDIA = 1
+const DEV_TEST_ATTACHMENTS: Attachment[] = [
+  {
+    name: '2026-08-07 13.48.47.jpg',
+    url: '/test-media/2026-08-07-13-48-47.jpg',
+    type: 'image',
+  },
+  {
+    name: 'Death Grips - Culture Shock.mp3',
+    url: '/test-media/death-grips-culture-shock.mp3',
+    type: 'audio',
+  },
+]
 
 function pad(n: number) { return String(n).padStart(2, '0') }
 
@@ -46,6 +74,16 @@ async function sha256Hex(value: string) {
     .join('')
 }
 
+function sanitizeFileName(name: string) {
+  return name.toLowerCase().replace(/[^a-z0-9._-]+/g, '-')
+}
+
+function attachmentTypeForFile(file: File): Attachment['type'] | null {
+  if (file.type.startsWith('image/')) return 'image'
+  if (file.type === 'audio/mpeg' || file.type === 'audio/mp3') return 'audio'
+  return null
+}
+
 function rowToEntry(row: DiaryEntryRow): DiaryEntry {
   return {
     id: row.id,
@@ -54,7 +92,18 @@ function rowToEntry(row: DiaryEntryRow): DiaryEntry {
     title: row.title,
     body: row.body,
     tags: row.tags ?? [],
+    attachments: row.attachments ?? [],
   }
+}
+
+function injectDevAttachments(entries: DiaryEntry[]) {
+  if (!import.meta.env.DEV) return entries
+
+  return entries.map(entry => (
+    entry.id === DEV_ENTRY_ID_WITH_MEDIA
+      ? { ...entry, attachments: DEV_TEST_ATTACHMENTS }
+      : entry
+  ))
 }
 
 const INITIAL_ENTRIES: Omit<DiaryEntryRow, 'id'>[] = [
@@ -64,6 +113,7 @@ const INITIAL_ENTRIES: Omit<DiaryEntryRow, 'id'>[] = [
     title: 'Первая запись',
     tags: ['начало', 'мысли'],
     body: 'Купил этот терминал у Вилсона в магазине подержанной электроники на Кленовой. Экран мигает, когда мимо проезжает грузовик.\n\nРешил вести здесь дневник. Кажется, это надёжнее бумаги. Зелёный свет не даёт чувствовать себя одиноким в темноте.',
+    attachments: [],
   },
   {
     entry_date: '1986.03.15',
@@ -71,6 +121,7 @@ const INITIAL_ENTRIES: Omit<DiaryEntryRow, 'id'>[] = [
     title: 'Не мог уснуть',
     tags: ['ночь', 'мысли'],
     body: 'Снова дождь. Квартира издаёт ночью звуки, которым я не могу найти объяснение — трубы, или что-то за стенами.\n\nНачал новую книгу. Оставил её раскрытой на странице 47, потому что нужно было написать это вместо неё. Некоторые мысли не ждут утра.',
+    attachments: [],
   },
   {
     entry_date: '1986.03.23',
@@ -78,6 +129,7 @@ const INITIAL_ENTRIES: Omit<DiaryEntryRow, 'id'>[] = [
     title: 'Рутина',
     tags: ['работа', 'быт'],
     body: 'Работа. Метро. Дом. Ужин из консервной банки. Терминал гудит в углу, словно дышит.\n\nКажется, его общество я предпочитаю большинству людей. Это, наверное, о чём-то говорит.',
+    attachments: [],
   },
   {
     entry_date: '1986.04.01',
@@ -85,6 +137,7 @@ const INITIAL_ENTRIES: Omit<DiaryEntryRow, 'id'>[] = [
     title: 'Странный свет',
     tags: ['тайна', 'ночь', 'наблюдение'],
     body: 'Увидел кое-что странное по дороге домой. Свет в здании напротив — мигал по какой-то схеме, медленно и намеренно.\n\nПростоял на морозе двадцать минут. Потом свет погас. Завтра посмотрю снова. Всё равно не засну.',
+    attachments: [],
   },
   {
     entry_date: '1986.04.08',
@@ -92,6 +145,7 @@ const INITIAL_ENTRIES: Omit<DiaryEntryRow, 'id'>[] = [
     title: 'Без темы',
     tags: ['быт'],
     body: 'Сегодня не произошло ничего примечательного. Это и есть запись. Некоторые дни стоит фиксировать именно потому, что они были обычными — доказательство того, что обычное ещё было возможным.',
+    attachments: [],
   },
 ]
 
@@ -126,6 +180,8 @@ export default function App() {
   const [newTime, setNewTime] = useState('')
   const [tagInput, setTagInput] = useState('')
   const [newTags, setNewTags] = useState<string[]>([])
+  const [pendingAttachments, setPendingAttachments] = useState<PendingAttachment[]>([])
+  const [expandedImage, setExpandedImage] = useState<Attachment | null>(null)
 
   const [typed, setTyped] = useState('')
   const [isTyping, setIsTyping] = useState(false)
@@ -177,7 +233,7 @@ export default function App() {
 
       const { data, error } = await supabase
         .from('diary_entries')
-        .select('id, entry_date, entry_time, title, body, tags')
+        .select('*')
         .order('id', { ascending: true })
 
       if (cancelled) return
@@ -194,7 +250,7 @@ export default function App() {
         const seed = await supabase
           .from('diary_entries')
           .insert(INITIAL_ENTRIES)
-          .select('id, entry_date, entry_time, title, body, tags')
+          .select('*')
           .order('id', { ascending: true })
 
         if (cancelled) return
@@ -208,7 +264,7 @@ export default function App() {
         rows = (seed.data ?? []) as DiaryEntryRow[]
       }
 
-      const nextEntries = rows.map(rowToEntry)
+      const nextEntries = injectDevAttachments(rows.map(rowToEntry))
       setEntries(nextEntries)
       setSelectedId(nextEntries.at(-1)?.id ?? null)
       setIsLoadingEntries(false)
@@ -231,6 +287,12 @@ export default function App() {
       setSelectedId(entries[entries.length - 1].id)
     }
   }, [entries, selectedId])
+
+  useEffect(() => {
+    return () => {
+      pendingAttachments.forEach(attachment => URL.revokeObjectURL(attachment.url))
+    }
+  }, [pendingAttachments])
 
   const selectedEntry = entries.find(entry => entry.id === selectedId) ?? entries[entries.length - 1] ?? null
 
@@ -284,6 +346,7 @@ export default function App() {
       return
     }
 
+    pendingAttachments.forEach(attachment => URL.revokeObjectURL(attachment.url))
     setMode('compose')
     setNewTitle('')
     setNewBody('')
@@ -291,6 +354,7 @@ export default function App() {
     setNewTime(nowTimeStr().slice(0, 5))
     setNewTags([])
     setTagInput('')
+    setPendingAttachments([])
     setTimeout(() => titleRef.current?.focus(), 80)
   }
 
@@ -300,7 +364,37 @@ export default function App() {
     setIsSaving(true)
     setSyncError(null)
 
-    const payload = {
+    const uploadedAttachments: Attachment[] = []
+
+    for (const attachment of pendingAttachments) {
+      const filePath = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}-${sanitizeFileName(attachment.file.name)}`
+      const upload = await supabase.storage
+        .from(MEDIA_BUCKET)
+        .upload(filePath, attachment.file, { upsert: false })
+
+      if (upload.error) {
+        setIsSaving(false)
+        setSyncError(upload.error.message)
+        return
+      }
+
+      const { data: publicData } = supabase.storage.from(MEDIA_BUCKET).getPublicUrl(filePath)
+      uploadedAttachments.push({
+        name: attachment.name,
+        type: attachment.type,
+        url: publicData.publicUrl,
+        path: filePath,
+      })
+    }
+
+    const payload: {
+      entry_date: string
+      entry_time: string
+      title: string
+      body: string
+      tags: string[]
+      attachments?: Attachment[]
+    } = {
       entry_date: newDate || nowDateStr(),
       entry_time: newTime || nowTimeStr(),
       title: newTitle.trim() || '[ без заголовка ]',
@@ -308,10 +402,14 @@ export default function App() {
       tags: newTags,
     }
 
+    if (uploadedAttachments.length > 0) {
+      payload.attachments = uploadedAttachments
+    }
+
     const { data, error } = await supabase
       .from('diary_entries')
       .insert(payload)
-      .select('id, entry_date, entry_time, title, body, tags')
+      .select('*')
       .single()
 
     setIsSaving(false)
@@ -330,6 +428,8 @@ export default function App() {
     setNewTime('')
     setNewTags([])
     setTagInput('')
+    pendingAttachments.forEach(attachment => URL.revokeObjectURL(attachment.url))
+    setPendingAttachments([])
     setMode('view')
   }
 
@@ -346,6 +446,36 @@ export default function App() {
     }
   }
 
+  const handleAttachmentInput = (e: ChangeEvent<HTMLInputElement>) => {
+    const incomingFiles = Array.from(e.target.files ?? [])
+    if (incomingFiles.length === 0) return
+
+    const nextAttachments = incomingFiles
+      .slice(0, Math.max(0, MAX_ATTACHMENTS - pendingAttachments.length))
+      .flatMap(file => {
+        const type = attachmentTypeForFile(file)
+        if (!type) return []
+
+        return [{
+          file,
+          name: file.name,
+          type,
+          url: URL.createObjectURL(file),
+        } satisfies PendingAttachment]
+      })
+
+    setPendingAttachments(prev => [...prev, ...nextAttachments])
+    e.target.value = ''
+  }
+
+  const handleRemovePendingAttachment = (url: string) => {
+    setPendingAttachments(prev => {
+      const target = prev.find(attachment => attachment.url === url)
+      if (target) URL.revokeObjectURL(target.url)
+      return prev.filter(attachment => attachment.url !== url)
+    })
+  }
+
   const handleDelete = async () => {
     if (!supabase || selectedId === null || entries.length <= 1) {
       setDeleteConfirm(false)
@@ -353,6 +483,18 @@ export default function App() {
     }
 
     setSyncError(null)
+
+    if (selectedEntry?.attachments.length) {
+      const paths = selectedEntry.attachments
+        .map(attachment => attachment.path)
+        .filter((path): path is string => Boolean(path))
+
+      if (paths.length) {
+        const removal = await supabase.storage.from(MEDIA_BUCKET).remove(paths)
+        if (removal.error) setSyncError(removal.error.message)
+      }
+    }
+
     const { error } = await supabase.from('diary_entries').delete().eq('id', selectedId)
 
     if (error) {
@@ -411,6 +553,10 @@ export default function App() {
 
   const handleGlobalKey = (e: React.KeyboardEvent) => {
     if (e.key === 'Escape') {
+      if (expandedImage) {
+        setExpandedImage(null)
+        return
+      }
       if (deleteConfirm) {
         setDeleteConfirm(false)
         return
@@ -551,6 +697,20 @@ export default function App() {
         </div>
       )}
 
+      {authReady && isGuestAuthenticated && expandedImage && (
+        <div className="modal-overlay" onClick={() => setExpandedImage(null)}>
+          <div className="modal-box image-modal-box" onClick={e => e.stopPropagation()}>
+            <div className="modal-title glow">[ ПРОСМОТР ВЛОЖЕНИЯ ]</div>
+            <div className="modal-divider">{'─'.repeat(32)}</div>
+            <div className="attachment-preview-name dim">{expandedImage.name}</div>
+            <img className="attachment-image-expanded" src={expandedImage.url} alt={expandedImage.name} />
+            <div className="modal-btns">
+              <button className="crt-cmd" onClick={() => setExpandedImage(null)}>ЗАКРЫТЬ</button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {authReady && isGuestAuthenticated && (
         <div className="crt-screen">
           <header className="crt-header">
@@ -655,6 +815,34 @@ export default function App() {
                     {typed}
                     {isTyping && <span className="blink">_</span>}
                   </div>
+                  {selectedEntry.attachments.length > 0 && (
+                    <div className="attachments-block">
+                      <div className="section-label">// ВЛОЖЕНИЯ</div>
+                      <div className="attachments-list">
+                        {selectedEntry.attachments.map(attachment => (
+                          <div
+                            key={`${attachment.url}-${attachment.name}`}
+                            className={`attachment-card attachment-card-view-${attachment.type}`}
+                          >
+                            {attachment.type === 'audio' && (
+                              <div className="attachment-name dim">{attachment.name}</div>
+                            )}
+                            {attachment.type === 'image' ? (
+                              <button
+                                type="button"
+                                className="attachment-image-button"
+                                onClick={() => setExpandedImage(attachment)}
+                              >
+                                <img className="attachment-image" src={attachment.url} alt={attachment.name} />
+                              </button>
+                            ) : (
+                              <audio className="attachment-audio" controls src={attachment.url} />
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
                 </div>
               )}
 
@@ -724,6 +912,46 @@ export default function App() {
                       onChange={e => setNewBody(e.target.value)}
                       placeholder="начните писать... (Ctrl+Enter — сохранить)"
                     />
+                  </div>
+                  <div className="compose-attachments">
+                    <div className="field-label">ФАЙЛЫ &gt;</div>
+                    <label className="upload-control">
+                      <input
+                        className="upload-input"
+                        type="file"
+                        accept="image/png,image/jpeg,image/webp,audio/mpeg"
+                        multiple
+                        onChange={handleAttachmentInput}
+                      />
+                      <span className="crt-cmd">ЗАГРУЗИТЬ ФАЙЛ</span>
+                    </label>
+                    <div className="compose-attachments-hint dim">jpg / png / webp / mp3, до 3 файлов</div>
+                    {pendingAttachments.length > 0 && (
+                      <div className="attachments-list attachments-list-compose">
+                        {pendingAttachments.map(attachment => (
+                          <div key={attachment.url} className={`attachment-card attachment-card-compose attachment-card-compose-${attachment.type}`}>
+                            <div className="attachment-row-compose">
+                            {attachment.type === 'image' ? (
+                              <div className="attachment-media-compose">
+                                <img className="attachment-image attachment-image-compose" src={attachment.url} alt={attachment.name} />
+                              </div>
+                            ) : (
+                                <div className="attachment-audio-compose">
+                                  <span className="attachment-audio-icon">MP3</span>
+                                </div>
+                              )}
+                              <div className="attachment-name attachment-name-compose dim">{attachment.name}</div>
+                              <button
+                                className="tag-remove attachment-remove-compose"
+                                onClick={() => handleRemovePendingAttachment(attachment.url)}
+                              >
+                                ×
+                              </button>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
                   </div>
                 </div>
               )}

@@ -396,6 +396,102 @@ body {
   margin-bottom: 10px;
 }
 
+.attachments-block {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 4px;
+}
+
+.attachments-list {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.attachment-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  border: 1px solid rgba(0, 122, 32, 0.28);
+  background: rgba(0, 18, 3, 0.38);
+  padding: 10px;
+  box-sizing: border-box;
+}
+
+.attachment-image-button {
+  display: block;
+  width: 56px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+}
+
+.attachment-card-view-image,
+.attachment-card-view-audio {
+  height: 78px;
+}
+
+.attachment-card-view-image {
+  justify-content: center;
+}
+
+.attachment-card-view-audio {
+  justify-content: flex-start;
+}
+
+.attachment-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.attachment-name {
+  font-size: 10px;
+  letter-spacing: 0.05em;
+  line-height: 1.4;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.attachment-image {
+  width: 56px;
+  height: 56px;
+  display: block;
+  object-fit: cover;
+  border: 1px solid rgba(0, 122, 32, 0.34);
+  background: #000;
+}
+
+.attachment-audio {
+  width: min(100%, 420px);
+  filter: hue-rotate(54deg) saturate(0.75) brightness(0.88);
+}
+
+.image-modal-box {
+  width: min(100%, 760px);
+  min-width: 0;
+}
+
+.attachment-preview-name {
+  font-size: 11px;
+  line-height: 1.6;
+  word-break: break-word;
+}
+
+.attachment-image-expanded {
+  width: 100%;
+  max-height: 72vh;
+  object-fit: contain;
+  border: 1px solid rgba(0, 122, 32, 0.34);
+  background: #000;
+}
+
 /* ── Compose view ────────────────────────────────── */
 .compose-view {
   display: flex;
@@ -502,6 +598,116 @@ body {
 .crt-textarea::placeholder {
   color: var(--green-dim);
   opacity: 0.35;
+}
+
+.compose-attachments {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 2px;
+}
+
+.compose-attachments-hint {
+  font-size: 10px;
+  letter-spacing: 0.05em;
+}
+
+.upload-control {
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+}
+
+.upload-input {
+  display: none;
+}
+
+.attachments-list-compose {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 10px;
+  padding-top: 4px;
+}
+
+.attachment-card-compose {
+  gap: 0;
+  padding: 9px 10px;
+  width: 240px;
+  min-height: 58px;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.attachment-row-compose {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-width: 0;
+}
+
+.attachment-name-compose {
+  font-size: 10px;
+  line-height: 1.3;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  word-break: break-word;
+  max-height: 2.6em;
+}
+
+.attachment-media-compose,
+.attachment-audio-compose {
+  display: flex;
+  align-items: center;
+  min-height: 24px;
+}
+
+.attachment-card-compose-image,
+.attachment-card-compose-audio {
+  width: 240px;
+}
+
+.attachment-image-compose {
+  width: 38px;
+  height: 24px;
+  max-width: none;
+  max-height: none;
+  object-fit: cover;
+  border: 1px solid rgba(0, 122, 32, 0.34);
+  background: #000;
+}
+
+.attachment-audio-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 24px;
+  border: 1px solid rgba(0, 122, 32, 0.34);
+  color: var(--green-mid);
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  text-shadow: 0 0 4px rgba(0, 204, 53, 0.32);
+}
+
+.attachment-audio-name {
+  flex: 1;
+  font-size: 10px;
+  color: var(--green-body);
+  line-height: 1.4;
+  word-break: break-word;
+}
+
+.attachment-remove-compose {
+  align-self: center;
+  flex-shrink: 0;
 }
 
 /* ── Footer ─────────────────────────────────────── */
@@ -842,6 +1048,38 @@ body {
     padding-right: 2px;
   }
 
+  .attachments-block {
+    gap: 10px;
+    padding-top: 6px;
+  }
+
+  .attachments-list {
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .attachment-card {
+    padding: 8px;
+  }
+
+  .attachment-card-view-image,
+  .attachment-card-view-audio {
+    height: auto;
+  }
+
+  .attachment-image-button {
+    width: 56px;
+  }
+
+  .attachment-image {
+    width: 128px;
+    height: 128px;
+  }
+
+  .attachment-audio {
+    width: 100%;
+  }
+
   .compose-fields-row,
   .compose-field,
   .modal-field {
@@ -877,6 +1115,44 @@ body {
   .compose-body-wrap {
     flex: 1 0 auto;
     gap: 10px;
+  }
+
+  .attachments-list-compose {
+    gap: 8px;
+    padding-top: 2px;
+  }
+
+  .attachment-card-compose {
+    padding: 7px;
+  }
+
+  .attachment-card-compose-image {
+    width: 74px;
+  }
+
+  .attachment-card-compose-audio {
+    width: min(100%, 156px);
+  }
+
+  .attachment-image-compose {
+    width: 56px;
+    height: 56px;
+  }
+
+  .attachment-audio-compose {
+    gap: 6px;
+    min-height: 28px;
+  }
+
+  .attachment-audio-icon {
+    width: 34px;
+    height: 22px;
+    font-size: 9px;
+  }
+
+  .attachment-audio-name {
+    font-size: 9px;
+    line-height: 1.35;
   }
 
   .crt-footer {
